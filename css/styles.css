@@ -1,0 +1,385 @@
+:root {
+  --ink: #14213D;
+  --ink-soft: #223055;
+  --paper: #EEF0EA;
+  --paper-raised: #FFFFFF;
+  --line: #D8DCD2;
+  --text: #1C2230;
+  --text-muted: #5B6270;
+  --signal-green: #2F8F6F;
+  --signal-red: #C4453A;
+  --signal-amber: #D8A93A;
+
+  --display: "Space Grotesk", sans-serif;
+  --body: "Inter", sans-serif;
+  --mono: "IBM Plex Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--paper);
+  color: var(--text);
+  font-family: var(--body);
+}
+
+button, input { font-family: inherit; }
+
+/* ───────── Layout shells ───────── */
+.view { min-height: 100vh; }
+.view[hidden] { display: none !important; }
+.view--center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ink);
+  background-image: radial-gradient(circle at 20% 20%, var(--ink-soft), var(--ink) 60%);
+  padding: 24px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 28px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.topbar__id { display: flex; flex-direction: column; gap: 2px; }
+.topbar__name { font-family: var(--display); font-weight: 600; font-size: 1.05rem; }
+.topbar__meta { font-family: var(--mono); font-size: 0.8rem; color: #AEB7CC; }
+
+/* ───────── Badge card (login) ───────── */
+.badge-card {
+  position: relative;
+  overflow: hidden;
+  width: min(380px, 100%);
+  background: var(--paper-raised);
+  border-radius: 18px;
+  padding: 36px 32px 28px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+}
+.badge-card__chip {
+  width: 42px; height: 30px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--signal-amber), #C98A2C);
+  margin-bottom: 18px;
+}
+.badge-card__title {
+  font-family: var(--display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  margin: 0 0 2px;
+  letter-spacing: -0.02em;
+}
+.badge-card__subtitle {
+  margin: 0 0 26px;
+  color: var(--text-muted);
+  font-size: 0.92rem;
+}
+.badge-card__scanline {
+  position: absolute;
+  left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--signal-green), transparent);
+  top: -10%;
+  animation: scan 2.6s ease-in-out infinite;
+  opacity: 0.8;
+}
+@keyframes scan {
+  0% { top: -5%; }
+  50% { top: 100%; }
+  100% { top: -5%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-card__scanline { animation: none; }
+}
+
+/* ───────── Forms & fields ───────── */
+.form { display: flex; flex-direction: column; gap: 16px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field--gate { max-width: 320px; margin: 0 auto 22px; }
+.field__label {
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+.field__input {
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 11px 14px;
+  font-size: 0.98rem;
+  background: var(--paper-raised);
+  color: var(--text);
+}
+.field__input:focus {
+  outline: 2px solid var(--signal-green);
+  outline-offset: 1px;
+  border-color: var(--signal-green);
+}
+.field__input--date { max-width: 160px; }
+
+/* ───────── Buttons ───────── */
+.btn {
+  border: none;
+  border-radius: 10px;
+  padding: 12px 20px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: transform 0.08s ease, opacity 0.15s ease;
+}
+.btn:active { transform: scale(0.98); }
+.btn--primary { background: var(--ink); color: var(--paper); }
+.btn--primary:hover { opacity: 0.92; }
+.btn--secondary { background: var(--paper-raised); border: 1.5px solid var(--line); color: var(--text); }
+.btn--ghost { background: transparent; color: var(--paper); border: 1.5px solid rgba(255,255,255,0.3); }
+.btn--block { width: 100%; }
+.btn--wide { display: block; margin: 0 auto; min-width: 220px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.status-line { margin-top: 18px; font-size: 0.9rem; text-align: center; }
+.status-line--denied { color: var(--signal-red); }
+.auth-links { display: flex; justify-content: space-between; margin-top: 16px; }
+.auth-links .link-action { margin-right: 0; font-size: 0.8rem; }
+
+/* ───────── Gate (student) view ───────── */
+.gate {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 48px 24px;
+  text-align: center;
+}
+.gate__bar {
+  border-radius: 14px;
+  padding: 28px 20px;
+  margin-bottom: 14px;
+  color: #fff;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  background: var(--text-muted);
+  transition: background 0.25s ease;
+}
+.gate__bar[data-state="open"] { background: var(--signal-green); }
+.gate__bar[data-state="closed"] { background: var(--signal-red); }
+.gate__bar[data-state="done"] { background: var(--ink); }
+.gate__hint { color: var(--text-muted); margin: 0 0 26px; }
+.gate__today {
+  margin-top: 34px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  text-align: left;
+}
+.gate__today-title {
+  font-family: var(--display);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin: 0 0 10px;
+}
+.gate__today-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 14px;
+  margin: 0;
+  font-family: var(--mono);
+}
+.gate__today-grid dt { color: var(--text-muted); }
+.gate__today-grid dd { margin: 0; }
+
+/* ───────── Logs (adviser/admin) view ───────── */
+.logs { max-width: 1000px; margin: 0 auto; padding: 28px 24px 60px; }
+.logs__controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.logs__controls .field__input { flex: 1 1 180px; }
+.logs__to { align-self: center; color: var(--text-muted); font-size: 0.85rem; }
+.logs__scope { color: var(--text-muted); font-size: 0.85rem; margin: 4px 0 20px; }
+
+.table-wrap { background: var(--paper-raised); border-radius: 12px; /* allow horizontal scrolling when the table is wider than the viewport */ overflow: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); }
+.table { width: 100%; min-width: 900px; border-collapse: collapse; font-size: 0.9rem; }
+.table th {
+  text-align: left;
+  font-family: var(--display);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.table td { padding: 12px 14px; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 0.85rem; }
+.table tr:last-child td { border-bottom: none; }
+.table tr:hover td { background: var(--paper); }
+.table__empty { text-align: center; padding: 30px; color: var(--text-muted); }
+
+.link-danger {
+  font-family: var(--body);
+  color: var(--signal-red);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.link-action {
+  font-family: var(--body);
+  color: var(--ink);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: underline;
+  margin-right: 10px;
+}
+
+/* ───────── Summary cards ───────── */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.summary__card {
+  background: var(--paper-raised);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+.summary__value {
+  font-family: var(--display);
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.summary__label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.summary__card--present .summary__value { color: var(--signal-green); }
+.summary__card--absent .summary__value { color: var(--signal-red); }
+
+/* ───────── Tabs ───────── */
+.tabs { display: flex; gap: 6px; margin-bottom: 18px; }
+
+/* ───────── Toast notifications ───────── */
+.toast {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  background: rgba(20,32,61,0.95);
+  color: #fff;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+  z-index: 10000;
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+.toast--success { background: rgba(47,143,111,0.95); }
+.toast--error { background: rgba(196,69,58,0.95); }
+
+/* ───────── Modal: simple dialog for adviser selection ───────── */
+.modal { position: fixed; inset: 0; display: grid; place-items: center; z-index: 12000; }
+.modal[hidden] { display: none; }
+.modal__overlay { position: absolute; inset: 0; background: rgba(20,32,61,0.45); }
+.modal__dialog { position: relative; background: var(--paper-raised); padding: 18px 18px; border-radius: 10px; width: min(520px, 92%); box-shadow: 0 24px 40px rgba(0,0,0,0.3); }
+.modal__dialog h3 { margin: 0 0 8px; font-family: var(--display); }
+.modal__desc { margin: 0 0 10px; color: var(--text-muted); font-size: 0.92rem; }
+.tab-btn {
+  background: transparent;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  padding: 8px 4px;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.tab-btn[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal-green); }
+
+/* ───────── Accounts table ───────── */
+.accounts__controls { display: flex; gap: 10px; margin-bottom: 14px; }
+.accounts__controls .field__input { flex: 1 1 220px; }
+.table select.field__input { padding: 6px 8px; font-size: 0.85rem; }
+.table input.field__input--inline {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 0.85rem;
+  font-family: var(--mono);
+}
+
+/* Make the Assigned Adviser column more readable in the Accounts table */
+#accounts-table th:nth-child(5),
+#accounts-table td:nth-child(5) {
+  min-width: 240px; /* ensure column has room */
+  vertical-align: middle;
+}
+
+#accounts-table td:nth-child(5) .field__input {
+  min-width: 220px;
+  width: 220px; /* prefer a fixed width so content doesn't collapse */
+  padding: 8px 10px;
+  font-size: 0.95rem;
+  font-family: var(--mono);
+  border-radius: 10px;
+}
+
+/* Show adviser uid in a subtle pill when the input is disabled to save space */
+#accounts-table td:nth-child(5) .field__input[disabled] {
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--text);
+}
+
+/* On small screens, allow the Accounts table to wrap and make advisers full-width */
+@media (max-width: 880px) {
+  #accounts-table td:nth-child(5) .field__input {
+    width: 100%;
+    min-width: auto;
+  }
+}
+
+.pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-family: var(--body);
+}
+.pill--active { background: rgba(47,143,111,0.15); color: var(--signal-green); }
+.pill--pending { background: rgba(216,169,58,0.2); color: #a5741f; }
+.pill--inactive { background: rgba(196,69,58,0.15); color: var(--signal-red); }
+
+.edit-row td { background: var(--paper); }
+.edit-row input[type="datetime-local"] {
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+}
+.bulk-danger {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.bulk-danger p { margin: 0; color: var(--text-muted); font-size: 0.85rem; }

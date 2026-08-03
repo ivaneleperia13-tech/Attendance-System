@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Gatekeep — Attendance System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <!-- ───────────────────────── LOGIN VIEW ───────────────────────── -->
+  <section id="view-login" class="view view--center">
+    <div class="badge-card">
+      <div class="badge-card__scanline"></div>
+      <div class="badge-card__chip"></div>
+      <h1 class="badge-card__title">Gatekeep</h1>
+      <p class="badge-card__subtitle">Attendance access terminal</p>
+
+      <!-- SIGN IN -->
+      <div id="panel-login">
+        <form id="login-form" class="form">
+          <label class="field">
+            <span class="field__label">ID Number or Email</span>
+            <input type="text" id="login-id" class="field__input" placeholder="e.g. 2024-00457 or you@email.com" autocomplete="username" required />
+          </label>
+          <label class="field">
+            <span class="field__label">Password</span>
+            <input type="password" id="login-password" class="field__input" placeholder="••••••••" autocomplete="current-password" required />
+          </label>
+          <button type="submit" class="btn btn--primary btn--block">Scan credential</button>
+        </form>
+        <p id="login-error" class="status-line status-line--denied" hidden></p>
+        <div class="auth-links">
+          <button type="button" class="link-action" id="show-register">Create an account</button>
+          <button type="button" class="link-action" id="show-forgot">Forgot password?</button>
+        </div>
+      </div>
+
+      <!-- REGISTER -->
+      <div id="panel-register" hidden>
+        <form id="register-form" class="form">
+          <label class="field">
+            <span class="field__label">Full name</span>
+            <input type="text" id="reg-name" class="field__input" required />
+          </label>
+          <label class="field">
+            <span class="field__label">Email</span>
+            <input type="email" id="reg-email" class="field__input" required />
+          </label>
+          <label class="field">
+            <span class="field__label">Password</span>
+            <input type="password" id="reg-password" class="field__input" minlength="6" required />
+          </label>
+          <label class="field">
+            <span class="field__label">Confirm password</span>
+            <input type="password" id="reg-password-confirm" class="field__input" minlength="6" required />
+          </label>
+          <label class="field">
+            <span class="field__label">I am a</span>
+            <select id="reg-role" class="field__input">
+              <option value="student">Student</option>
+              <option value="adviser">Adviser</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <button type="submit" class="btn btn--primary btn--block">Create account</button>
+        </form>
+        <p id="register-error" class="status-line status-line--denied" hidden></p>
+        <p class="logs__scope">An admin reviews and approves new accounts before you can sign in.</p>
+        <button type="button" class="link-action" id="back-to-login-1">Back to sign in</button>
+      </div>
+
+      <!-- REGISTER SUCCESS -->
+      <div id="panel-register-success" hidden>
+        <p class="status-line" style="color:var(--signal-green)">
+          Account created. Check your email to verify it, then wait for an admin to approve your access.
+        </p>
+        <button type="button" class="btn btn--secondary btn--block" id="back-to-login-2">Back to sign in</button>
+      </div>
+
+      <!-- FORGOT PASSWORD -->
+      <div id="panel-forgot" hidden>
+        <form id="forgot-form" class="form">
+          <label class="field">
+            <span class="field__label">Email</span>
+            <input type="email" id="forgot-email" class="field__input" required />
+          </label>
+          <button type="submit" class="btn btn--primary btn--block">Send reset link</button>
+        </form>
+        <p id="forgot-message" class="status-line" hidden></p>
+        <p class="logs__scope">This only works for accounts registered with a real email address.</p>
+        <button type="button" class="link-action" id="back-to-login-3">Back to sign in</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── STUDENT / GATE VIEW ───────────────────────── -->
+  <section id="view-gate" class="view" hidden>
+    <header class="topbar">
+      <div class="topbar__id">
+        <span class="topbar__name" id="gate-name">—</span>
+        <span class="topbar__meta" id="gate-idnum">—</span>
+      </div>
+      <button class="btn btn--ghost" id="gate-logout">Sign out</button>
+    </header>
+
+    <main class="gate">
+      <div class="gate__bar" id="gate-bar" data-state="closed">
+        <span class="gate__bar-label" id="gate-bar-label">Checking status…</span>
+      </div>
+
+      <p class="gate__hint" id="gate-hint">Confirm your location, then continue.</p>
+
+      <label class="field field--gate">
+        <span class="field__label">Location</span>
+        <div style="display:flex;gap:8px;align-items:center;justify-content:center;">
+          <select id="gate-location-select" class="field__input" style="min-width:160px;">
+              <option value="">Loading locations…</option>
+            </select>
+          <input type="text" id="gate-location-custom" class="field__input" placeholder="If Other, enter location" style="display:none;min-width:220px;" />
+        </div>
+      </label>
+
+      <button class="btn btn--primary btn--wide" id="gate-action">Check in</button>
+
+      <div class="gate__today" id="gate-today" hidden>
+        <h3 class="gate__today-title">Today</h3>
+        <dl class="gate__today-grid">
+          <dt>Check-in</dt><dd id="gate-in-time">—</dd>
+          <dt>Check-out</dt><dd id="gate-out-time">—</dd>
+        </dl>
+      </div>
+    </main>
+  </section>
+
+  <!-- ───────────────────────── ADVISER / ADMIN LOG VIEW ───────────────────────── -->
+  <section id="view-logs" class="view" hidden>
+    <header class="topbar">
+      <div class="topbar__id">
+        <span class="topbar__name" id="logs-name">—</span>
+        <span class="topbar__meta" id="logs-role">—</span>
+      </div>
+      <button class="btn btn--ghost" id="logs-logout">Sign out</button>
+    </header>
+
+    <main class="logs">
+      <div class="summary" id="logs-summary"></div>
+
+      <div class="tabs" id="logs-tabs" hidden>
+        <button class="tab-btn" data-tab="logs" aria-selected="true">Logs</button>
+        <button class="tab-btn" data-tab="accounts" aria-selected="false">Accounts</button>
+      </div>
+
+      <div id="tab-logs">
+        <div class="logs__controls">
+          <input type="text" id="logs-search" class="field__input" placeholder="Search name or ID…" />
+          <input type="date" id="logs-start" class="field__input field__input--date" />
+          <span class="logs__to">to</span>
+          <input type="date" id="logs-end" class="field__input field__input--date" />
+          <button class="btn btn--secondary" id="logs-filter">Apply</button>
+          <button class="btn btn--secondary" id="logs-export">Export CSV</button>
+          <button class="btn btn--secondary" id="manage-locations-btn" style="margin-left:8px;display:none">Manage locations</button>
+        </div>
+
+        <p class="logs__scope" id="logs-scope"></p>
+
+        <div class="table-wrap">
+          <table class="table" id="logs-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>ID</th>
+                <th>Date</th>
+                <th>Check-in</th>
+                <th>Check-out</th>
+                <th>In</th>
+                <th>Out</th>
+                <th id="logs-admin-col" hidden>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody"></tbody>
+          </table>
+          <p class="table__empty" id="logs-empty" hidden>No records match this filter.</p>
+        </div>
+
+        <div class="bulk-danger" id="bulk-delete-wrap" hidden>
+          <p>Remove every record between the two dates above (uses the same range as Apply).</p>
+          <button class="link-danger" id="bulk-delete-btn">Delete records in range</button>
+        </div>
+      </div>
+
+      <div id="tab-accounts" hidden>
+        <div class="accounts__controls">
+          <input type="text" id="accounts-search" class="field__input" placeholder="Search name or ID…" />
+        </div>
+        <p class="logs__scope">New logins are created with the <code>create-user.js</code> script. Edit role, adviser assignment, or disable an account below.</p>
+        <div class="table-wrap">
+          <table class="table" id="accounts-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>UID</th>
+                <th>ID</th>
+                <th>Role</th>
+                <th>Assigned Adviser (UID)</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="accounts-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- Adviser selection modal -->
+  <div id="adviser-modal" class="modal" hidden>
+    <div class="modal__overlay"></div>
+    <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="adviser-modal-title">
+      <h3 id="adviser-modal-title">Select adviser</h3>
+      <p class="modal__desc">Choose an adviser to assign to this student.</p>
+      <select id="adviser-modal-select" class="field__input"></select>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">
+        <button id="adviser-modal-cancel" class="btn btn--secondary">Cancel</button>
+        <button id="adviser-modal-confirm" class="btn btn--primary">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Locations management modal -->
+  <div id="locations-modal" class="modal" hidden>
+    <div class="modal__overlay"></div>
+    <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="locations-modal-title">
+      <h3 id="locations-modal-title">Manage locations</h3>
+      <p class="modal__desc">Add, rename, or remove check-in locations. Changes take effect immediately.</p>
+      <div id="locations-list" style="max-height:300px;overflow:auto;margin-bottom:8px"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <input id="locations-new-name" class="field__input" placeholder="New location name" />
+        <button id="locations-add-btn" class="btn btn--primary">Add</button>
+      </div>
+      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">
+        <button id="locations-modal-close" class="btn btn--secondary">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 //   Adviser → View ONLY assigned students' logs & summaries
 //   Admin   → View ALL logs, search, filter, export & manage records
 // ─────────────────────────────────────────────────────────────
-import { db } from "./firebase-config.js";
+import { db } from "./firebase-config.js?v=20260804-9";
 import {
   collection,
   query,
@@ -54,13 +54,17 @@ export async function getLogsForDate(dateKey) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-export async function updateAttendanceRecord(logId, { checkInTime, checkOutTime, checkInLocation, checkOutLocation }) {
+export async function updateAttendanceRecord(logId, { checkInTime, checkOutTime, checkInLocation, checkOutLocation, checkInLocationName, checkOutLocationName }) {
   const updates = {};
   if (checkInTime !== undefined) updates.checkInTime = checkInTime ? Timestamp.fromDate(checkInTime) : null;
   if (checkOutTime !== undefined) updates.checkOutTime = checkOutTime ? Timestamp.fromDate(checkOutTime) : null;
   if (checkInLocation !== undefined) updates.checkInLocation = checkInLocation;
+  if (checkInLocationName !== undefined) updates.checkInLocationName = checkInLocationName;
   if (checkOutLocation !== undefined) updates.checkOutLocation = checkOutLocation;
-  await updateDoc(doc(db, "attendance", logId), updates);
+  if (checkOutLocationName !== undefined) updates.checkOutLocationName = checkOutLocationName;
+  if (Object.keys(updates).length) {
+    await updateDoc(doc(db, "attendance", logId), updates);
+  }
 }
 
 export async function deleteLogsInRange(startDate, endDate) {
@@ -73,6 +77,13 @@ export async function deleteLogsInRange(startDate, endDate) {
   return snap.docs.length;
 }
 
+function getLocationName(log, side) {
+  if (side === "in") {
+    return log.checkInLocation ?? log.checkInLocationName ?? "Unspecified";
+  }
+  return log.checkOutLocation ?? log.checkOutLocationName ?? "Unspecified";
+}
+
 export function toCSV(logs) {
   const header = ["Name", "ID Number", "Date", "Check-In", "Check-Out", "In Location", "Out Location"];
   const rows = logs.map((l) => [
@@ -81,8 +92,8 @@ export function toCSV(logs) {
     l.date || "",
     formatTime(l.checkInTime),
     formatTime(l.checkOutTime),
-    l.checkInLocation || "",
-    l.checkOutLocation || ""
+    getLocationName(l, "in"),
+    getLocationName(l, "out")
   ]);
   return [header, ...rows].map((r) => r.map(csvEscape).join(",")).join("\n");
 }

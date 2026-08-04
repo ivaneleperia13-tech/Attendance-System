@@ -1,5 +1,5 @@
-import { login, logout, watchAuthState, registerAccount, requestPasswordReset } from "./auth.js";
-import { getTodayRecord, checkIn, checkOut } from "./attendance.js";
+import { login, logout, watchAuthState, registerAccount, requestPasswordReset } from "./auth.js?v=20260804-9";
+import { getTodayRecord, checkIn, checkOut } from "./attendance.js?v=20260804-9";
 // locations module will be dynamically imported to avoid hard import-time failures
 let locationsModule = null; // will hold { getLocations, addLocation, updateLocation, deleteLocation }
 import {
@@ -11,13 +11,121 @@ import {
   deleteLogsInRange,
   updateAttendanceRecord,
   toCSV
-} from "./logs.js";
-import { getAllUsers, getStudentsForAdviser, updateUserProfile, setUserActive } from "./users.js";
+} from "./logs.js?v=20260804-9";
+import { getAllUsers, getStudentsForAdviser, updateUserProfile, setUserActive, deleteUserProfile } from "./users.js?v=20260804-9";
+import { uploadProfilePhoto } from "./profile.js?v=20260804-9";
 
 function todayKey() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+function refreshIcons() {
+  if (typeof lucide !== "undefined") lucide.createIcons();
+}
+
+function applyProfilePhoto(photoURL, pairs) {
+  pairs.forEach(({ imgId, fallbackId }) => {
+    const img = document.getElementById(imgId);
+    const fallback = document.getElementById(fallbackId);
+    if (!img || !fallback) return;
+    if (photoURL) {
+      img.src = photoURL;
+      img.alt = "Profile photo";
+      img.hidden = false;
+      fallback.hidden = true;
+    } else {
+      img.removeAttribute("src");
+      img.hidden = true;
+      fallback.hidden = false;
+    }
+  });
+  refreshIcons();
+}
+
+function setupProfilePhotoUpload({ inputId, buttonIds, imgPairs, getProfile, setProfilePhoto }) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+
+  buttonIds.forEach((id) => {
+    document.getElementById(id)?.addEventListener("click", () => input.click());
+  });
+
+  input.addEventListener("change", async () => {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+
+    const profile = getProfile();
+    if (!profile?.uid) return;
+
+    buttonIds.forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = true;
+    });
+
+    try {
+      const photoURL = await uploadProfilePhoto(profile.uid, file);
+      setProfilePhoto(photoURL);
+      applyProfilePhoto(photoURL, imgPairs);
+      showToast("Profile photo updated", "success");
+    } catch (err) {
+      console.error("Profile photo upload failed:", err);
+      showToast(err?.message || "Could not upload photo", "error");
+    } finally {
+      buttonIds.forEach((id) => {
+        const btn = document.getElementById(id);
+        if (btn) btn.disabled = false;
+      });
+    }
+  });
+}
+
+function setupMobileSidebar(menuBtnId, sidebarId, overlayId) {
+  const menuBtn = document.getElementById(menuBtnId);
+  const sidebar = document.getElementById(sidebarId);
+  const overlay = document.getElementById(overlayId);
+  if (!menuBtn || !sidebar || !overlay) return;
+  menuBtn.addEventListener("click", () => {
+    sidebar.classList.toggle("open");
+    overlay.classList.toggle("show");
+  });
+  overlay.addEventListener("click", () => {
+    sidebar.classList.remove("open");
+    overlay.classList.remove("show");
+  });
+}
+
+setupMobileSidebar("gate-menu-btn", "gate-sidebar", "gate-sidebar-overlay");
+setupMobileSidebar("logs-menu-btn", "logs-sidebar", "logs-sidebar-overlay");
+
+const gateAvatarPairs = [
+  { imgId: "gate-avatar-img", fallbackId: "gate-avatar-fallback" },
+  { imgId: "gate-hero-avatar-img", fallbackId: "gate-hero-avatar-fallback" }
+];
+const logsAvatarPairs = [{ imgId: "logs-avatar-img", fallbackId: "logs-avatar-fallback" }];
+
+setupProfilePhotoUpload({
+  inputId: "gate-avatar-input",
+  buttonIds: ["gate-avatar-btn", "gate-hero-avatar-btn"],
+  imgPairs: gateAvatarPairs,
+  getProfile: () => currentProfile,
+  setProfilePhoto: (photoURL) => {
+    if (currentProfile) currentProfile.photoURL = photoURL;
+  }
+});
+
+setupProfilePhotoUpload({
+  inputId: "logs-avatar-input",
+  buttonIds: ["logs-avatar-btn"],
+  imgPairs: logsAvatarPairs,
+  getProfile: () => logsProfile,
+  setProfilePhoto: (photoURL) => {
+    if (logsProfile) logsProfile.photoURL = photoURL;
+  }
+});
+
+refreshIcons();
 
 // ───────────────────────── View switching ─────────────────────────
 const views = {
@@ -45,7 +153,7 @@ loginForm.addEventListener("submit", async (e) => {
   const result = await login(idNumber, password);
 
   submitBtn.disabled = false;
-  submitBtn.textContent = "Scan credential";
+  submitBtn.textContent = "Sign in";
 
   if (!result.ok) {
     loginError.textContent = result.reason;
@@ -145,66 +253,91 @@ const gateHint = document.getElementById("gate-hint");
 const gateAction = document.getElementById("gate-action");
 const gateLocationSelect = document.getElementById("gate-location-select");
 const gateLocationCustom = document.getElementById("gate-location-custom");
+const adviserLocationSelect = document.getElementById("adviser-location-select");
+const adviserLocationCustom = document.getElementById("adviser-location-custom");
 
 // locations cache: id -> {id,name}
 let locationsMap = new Map();
+
+function populateLocationSelect(select, rows) {
+  if (!select) return;
+  select.innerHTML = "";
+  const unspecified = document.createElement("option");
+  unspecified.value = "";
+  unspecified.textContent = "Unspecified";
+  select.appendChild(unspecified);
+  rows.filter((row) => row.active !== false).forEach((row) => {
+    const option = document.createElement("option");
+    option.value = row.id;
+    option.textContent = row.name;
+    select.appendChild(option);
+  });
+  const other = document.createElement("option");
+  other.value = "__other";
+  other.textContent = "Other...";
+  select.appendChild(other);
+}
 
 // Load locations from Firestore and populate the select. Call on app boot and after location edits.
 async function loadLocationsIntoGate() {
   try {
     if (!locationsModule) {
-      locationsModule = await import('./locations.js');
+      locationsModule = await import('./locations.js?v=20260804-9');
     }
     const rows = await locationsModule.getLocations();
     locationsMap = new Map(rows.map((r) => [r.id, r]));
-    gateLocationSelect.innerHTML = "";
-    // Add a blank/unspecified option
-    const opt0 = document.createElement("option");
-    opt0.value = "";
-    opt0.textContent = "Unspecified";
-    gateLocationSelect.appendChild(opt0);
-    // Append active locations
-    rows.filter((r) => r.active !== false).forEach((r) => {
-      const opt = document.createElement("option");
-      opt.value = r.id;
-      opt.textContent = r.name;
-      gateLocationSelect.appendChild(opt);
-    });
-    // Add "Other" option
-    const optOther = document.createElement("option");
-    optOther.value = "__other";
-    optOther.textContent = "Other...";
-    gateLocationSelect.appendChild(optOther);
-    // Ensure custom is hidden unless needed
-    gateLocationCustom.style.display = "none";
+    populateLocationSelect(gateLocationSelect, rows);
+    populateLocationSelect(adviserLocationSelect, rows);
+    gateLocationCustom.hidden = true;
+    if (adviserLocationCustom) adviserLocationCustom.hidden = true;
   } catch (err) {
     console.error("Failed to load locations:", err);
-    // fallback: keep a single Main Gate option
     gateLocationSelect.innerHTML = "<option value=\"\">Main Gate</option><option value=\"__other\">Other...</option>";
+    if (adviserLocationSelect) {
+      adviserLocationSelect.innerHTML = "<option value=\"\">Main Gate</option><option value=\"__other\">Other...</option>";
+    }
   }
+}
+
+function getLocationFromControls(select, customInput) {
+  const sel = select?.value || "";
+  const custom = customInput?.value?.trim() || "";
+  if (sel === "__other") return { id: null, name: custom || "Unspecified" };
+  if (!sel) return custom ? { id: null, name: custom } : { id: null, name: "Unspecified" };
+  const entry = locationsMap.get(sel);
+  return entry ? { id: entry.id, name: entry.name || "Unspecified" } : { id: null, name: custom || sel || "Unspecified" };
 }
 
 // Helper returns { id: <id|null>, name: <string> }
 function getSelectedLocation() {
-  const sel = gateLocationSelect?.value || "";
-  const custom = gateLocationCustom?.value?.trim() || "";
-  if (sel === "__other") return { id: null, name: custom || "Unspecified" };
-  if (!sel) return custom ? { id: null, name: custom } : { id: null, name: "Unspecified" };
-  const entry = locationsMap.get(sel);
-  return entry ? { id: entry.id, name: entry.name } : { id: null, name: custom || sel };
+  return getLocationFromControls(gateLocationSelect, gateLocationCustom);
 }
 
 // Toggle custom input visibility when user picks "Other"
 gateLocationSelect?.addEventListener("change", () => {
   if (gateLocationSelect.value === "__other") {
-    gateLocationCustom.style.display = "inline-block";
+    gateLocationCustom.hidden = false;
     gateLocationCustom.focus();
   } else {
-    gateLocationCustom.style.display = "none";
+    gateLocationCustom.hidden = true;
   }
 });
 
+adviserLocationSelect?.addEventListener("change", () => {
+  const isOther = adviserLocationSelect.value === "__other";
+  adviserLocationCustom.hidden = !isOther;
+  if (isOther) adviserLocationCustom.focus();
+});
+
 const gateToday = document.getElementById("gate-today");
+const gateStatusShort = document.getElementById("gate-status-short");
+const gateBarBadgeText = document.getElementById("gate-bar-badge-text");
+
+function setGateStatus(label, short, badge) {
+  gateBarLabel.textContent = label;
+  if (gateStatusShort) gateStatusShort.textContent = short;
+  if (gateBarBadgeText) gateBarBadgeText.textContent = badge;
+}
 
 async function enterGateView(profile) {
   // Ensure we have a valid uid before proceeding — Firestore rules require the
@@ -218,7 +351,11 @@ async function enterGateView(profile) {
   currentProfile = profile;
   document.getElementById("gate-name").textContent = profile.name;
   document.getElementById("gate-idnum").textContent = profile.idNumber;
+  document.getElementById("gate-hero-name").textContent = profile.name;
+  document.getElementById("gate-hero-id").textContent = profile.idNumber || "Student";
+  applyProfilePhoto(profile.photoURL, gateAvatarPairs);
   showView("gate");
+  await loadLocationsIntoGate();
   await refreshGateState();
 }
 
@@ -227,7 +364,7 @@ async function refreshGateState() {
     // Defensive: don't call Firestore if we don't have a valid uid — this avoids
     // triggering permission errors from security rules that require matching uids.
     gateBar.dataset.state = "closed";
-    gateBarLabel.textContent = "Profile incomplete";
+    setGateStatus("Profile incomplete", "Error", "Inactive");
     gateHint.textContent = "Contact an administrator to fix your account.";
     gateAction.textContent = "Check in";
     gateAction.dataset.action = "in";
@@ -240,15 +377,17 @@ async function refreshGateState() {
 
   if (!currentRecord) {
     gateBar.dataset.state = "closed";
-    gateBarLabel.textContent = "Not checked in";
+    setGateStatus("Not checked in yet", "Out", "Closed");
     gateHint.textContent = "Confirm your location, then check in.";
     gateAction.textContent = "Check in";
     gateAction.dataset.action = "in";
     gateAction.disabled = false;
     gateToday.hidden = true;
+    document.getElementById("gate-in-time").textContent = "—";
+    document.getElementById("gate-out-time").textContent = "—";
   } else if (currentRecord.checkInTime && !currentRecord.checkOutTime) {
     gateBar.dataset.state = "open";
-    gateBarLabel.textContent = "Checked in — gate open";
+    setGateStatus("Checked in — gate open", "In", "Open");
     gateHint.textContent = "Check out when you leave.";
     gateAction.textContent = "Check out";
     gateAction.dataset.action = "out";
@@ -256,11 +395,12 @@ async function refreshGateState() {
     showTodayTimes();
   } else {
     gateBar.dataset.state = "done";
-    gateBarLabel.textContent = "Done for today";
+    setGateStatus("Done for today", "Done", "Complete");
     gateHint.textContent = "You've already checked in and out today.";
     gateAction.disabled = true;
     showTodayTimes();
   }
+  refreshIcons();
 }
 
 function showTodayTimes() {
@@ -274,7 +414,7 @@ function fmt(ts) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
-import { auth as firebaseAuth } from "./firebase-config.js";
+import { auth as firebaseAuth } from "./firebase-config.js?v=20260804-9";
 
 gateAction.addEventListener("click", async () => {
   gateAction.disabled = true;
@@ -323,7 +463,7 @@ gateAction.addEventListener("click", async () => {
       console.error('refreshGateState failed:', err);
       // avoid uncaught promise rejections — update UI to a safe state
       gateBar.dataset.state = "closed";
-      gateBarLabel.textContent = "Error checking status";
+      setGateStatus("Error checking status", "Error", "Error");
       gateHint.textContent = "Contact an administrator.";
       gateAction.textContent = "Check in";
       gateAction.dataset.action = "in";
@@ -353,9 +493,35 @@ const logsStart = document.getElementById("logs-start");
 const logsEnd = document.getElementById("logs-end");
 const logsSummary = document.getElementById("logs-summary");
 const logsTabs = document.getElementById("logs-tabs");
+const tabDashboard = document.getElementById("tab-dashboard");
 const tabLogs = document.getElementById("tab-logs");
+const tabProfiles = document.getElementById("tab-profiles");
 const tabAccounts = document.getElementById("tab-accounts");
 const bulkDeleteWrap = document.getElementById("bulk-delete-wrap");
+const logsPageTitle = document.getElementById("logs-page-title");
+const attendanceChart = document.getElementById("attendance-chart");
+const logsSidebarNav = document.getElementById("logs-sidebar-nav");
+const adviserAttendance = document.getElementById("adviser-attendance");
+const adviserAttendanceStatus = document.getElementById("adviser-attendance-status");
+const adviserAttendanceDetail = document.getElementById("adviser-attendance-detail");
+const adviserAttendanceAction = document.getElementById("adviser-attendance-action");
+
+const TAB_TITLES = { dashboard: "Dashboard", logs: "Logs", profiles: "Profiles", accounts: "Accounts" };
+
+function switchLogsTab(tab) {
+  tabDashboard.hidden = tab !== "dashboard";
+  tabLogs.hidden = tab !== "logs";
+  tabProfiles.hidden = tab !== "profiles";
+  tabAccounts.hidden = tab !== "accounts";
+  if (logsPageTitle) logsPageTitle.textContent = TAB_TITLES[tab] || "Dashboard";
+  logsTabs.querySelectorAll(".tab-btn").forEach((b) => {
+    b.setAttribute("aria-selected", b.dataset.tab === tab ? "true" : "false");
+  });
+  logsSidebarNav?.querySelectorAll(".sidebar__link[data-tab]").forEach((link) => {
+    link.classList.toggle("sidebar__link--active", link.dataset.tab === tab);
+  });
+  refreshIcons();
+}
 
 async function enterLogsView(profile) {
   logsProfile = profile;
@@ -367,16 +533,74 @@ async function enterLogsView(profile) {
       : "Viewing records for your assigned students only.";
   document.getElementById("logs-admin-col").hidden = profile.role !== "admin";
   bulkDeleteWrap.hidden = profile.role !== "admin";
-  logsTabs.hidden = profile.role !== "admin";
-  // Show Manage locations button to admins
-  if (profile.role === "admin") {
-    const btn = document.getElementById("manage-locations-btn");
-    if (btn) btn.style.display = "inline-block";
-  }
+  logsTabs.hidden = false;
+
+  const isAdmin = profile.role === "admin";
+  logsSidebarNav?.querySelectorAll(".sidebar__link--admin").forEach((el) => {
+    el.hidden = !isAdmin;
+  });
+  const manageBtn = document.getElementById("manage-locations-btn");
+  if (manageBtn) manageBtn.hidden = !isAdmin;
+  adviserAttendance.hidden = profile.role !== "adviser";
+
+  switchLogsTab("dashboard");
+  applyProfilePhoto(profile.photoURL, logsAvatarPairs);
   showView("logs");
+  if (profile.role === "adviser") {
+    await loadLocationsIntoGate();
+    await refreshAdviserAttendance();
+  }
   await loadLogs();
   await loadSummary();
 }
+
+async function refreshAdviserAttendance() {
+  if (logsProfile?.role !== "adviser") return;
+  const record = await getTodayRecord(logsProfile.uid);
+  adviserAttendanceAction.disabled = false;
+
+  if (!record) {
+    adviserAttendanceStatus.textContent = "Not checked in today";
+    adviserAttendanceDetail.textContent = "Choose your location, then record your arrival.";
+    adviserAttendanceAction.textContent = "Check in";
+    adviserAttendanceAction.dataset.action = "in";
+    return;
+  }
+
+  if (!record.checkOutTime) {
+    adviserAttendanceStatus.textContent = "Checked in";
+    adviserAttendanceDetail.textContent = `Arrived at ${fmt(record.checkInTime)}. Record your departure when you leave.`;
+    adviserAttendanceAction.textContent = "Check out";
+    adviserAttendanceAction.dataset.action = "out";
+    return;
+  }
+
+  adviserAttendanceStatus.textContent = "Attendance complete";
+  adviserAttendanceDetail.textContent = `Checked in at ${fmt(record.checkInTime)} and checked out at ${fmt(record.checkOutTime)}.`;
+  adviserAttendanceAction.textContent = "Completed";
+  adviserAttendanceAction.dataset.action = "done";
+  adviserAttendanceAction.disabled = true;
+}
+
+adviserAttendanceAction?.addEventListener("click", async () => {
+  if (logsProfile?.role !== "adviser") return;
+  adviserAttendanceAction.disabled = true;
+  try {
+    const location = getLocationFromControls(adviserLocationSelect, adviserLocationCustom);
+    if (adviserAttendanceAction.dataset.action === "in") {
+      await checkIn(logsProfile, location);
+      showToast("Checked in", "success");
+    } else if (adviserAttendanceAction.dataset.action === "out") {
+      await checkOut(logsProfile.uid, location);
+      showToast("Checked out", "success");
+    }
+    await refreshAdviserAttendance();
+  } catch (err) {
+    console.error("Adviser attendance update failed:", err);
+    showToast(err?.message || "Could not update attendance", "error");
+    await refreshAdviserAttendance();
+  }
+});
 
 async function loadLogs() {
   const startDate = logsStart.value || undefined;
@@ -410,17 +634,100 @@ async function loadSummary() {
 
   logsSummary.innerHTML = "";
   const cards = [
-    { label: logsProfile.role === "admin" ? "Students" : "Assigned students", value: students.length, cls: "" },
-    { label: "Present (checked in)", value: present, cls: "summary__card--present" },
-    { label: "Completed today", value: completed, cls: "" },
-    { label: "Not checked in yet", value: absent, cls: "summary__card--absent" }
+    {
+      label: logsProfile.role === "admin" ? "Students" : "Assigned students",
+      suffix: "Total",
+      desc: "Enrolled in your scope",
+      value: students.length,
+      cls: "summary__card--students",
+      icon: "users"
+    },
+    {
+      label: "Present",
+      suffix: "Checked in",
+      desc: "Currently on campus today",
+      value: present,
+      cls: "summary__card--present",
+      icon: "user-check"
+    },
+    {
+      label: "Completed",
+      suffix: "Today",
+      desc: "Checked in and out today",
+      value: completed,
+      cls: "summary__card--completed",
+      icon: "calendar-check"
+    },
+    {
+      label: "Not checked in",
+      suffix: "Yet",
+      desc: "No check-in recorded today",
+      value: absent,
+      cls: "summary__card--absent",
+      icon: "bell"
+    }
   ];
   cards.forEach((c) => {
     const div = document.createElement("div");
     div.className = `summary__card ${c.cls}`;
-    div.innerHTML = `<div class="summary__value">${c.value}</div><div class="summary__label">${c.label}</div>`;
+    div.innerHTML = `
+      <div class="summary__card-icon"><i data-lucide="${c.icon}"></i></div>
+      <div class="summary__card-head">
+        <div class="summary__value">${c.value}</div>
+        <span class="summary__suffix">${c.suffix}</span>
+      </div>
+      <p class="summary__label">${c.label}</p>
+      <p class="summary__desc">${c.desc}</p>
+    `;
     logsSummary.appendChild(div);
   });
+
+  renderDonutChart({ present, completed, absent, total: students.length });
+  refreshIcons();
+}
+
+function renderDonutChart({ present, completed, absent, total }) {
+  if (!attendanceChart) return;
+  const segments = [
+    { value: present, color: "#22C55E", label: "Present" },
+    { value: completed, color: "#7C3AED", label: "Completed" },
+    { value: absent, color: "#F59E0B", label: "Not checked in" }
+  ];
+  const sum = segments.reduce((a, s) => a + s.value, 0) || 1;
+  const r = 80;
+  const cx = 100;
+  const cy = 100;
+  const stroke = 28;
+  const circumference = 2 * Math.PI * r;
+  let offset = 0;
+
+  const arcs = segments.map((s) => {
+    const pct = s.value / sum;
+    const dash = pct * circumference;
+    const gap = circumference - dash;
+    const arc = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${s.color}" stroke-width="${stroke}" stroke-dasharray="${dash} ${gap}" stroke-dashoffset="${-offset}" stroke-linecap="butt"/>`;
+    offset += dash;
+    return arc;
+  }).join("");
+
+  const legend = segments.map((s) => `
+    <div class="chart-legend__item">
+      <span class="chart-legend__dot" style="background:${s.color}"></span>
+      <span>${s.label}</span>
+      <span class="chart-legend__value">${s.value}</span>
+    </div>
+  `).join("");
+
+  attendanceChart.innerHTML = `
+    <div class="donut-chart">
+      <svg viewBox="0 0 200 200">${arcs}</svg>
+      <div class="donut-chart__center">
+        <span class="donut-chart__total">${total}</span>
+        <span class="donut-chart__label">Students</span>
+      </div>
+    </div>
+    <div class="chart-legend">${legend}</div>
+  `;
 }
 
 function renderLogs() {
@@ -434,14 +741,16 @@ function renderLogs() {
       return;
     }
     const tr = document.createElement("tr");
+    const inLocation = log.checkInLocation ?? log.checkInLocationName ?? "Unspecified";
+    const outLocation = log.checkOutLocation ?? log.checkOutLocationName ?? "Unspecified";
     tr.innerHTML = `
       <td style="font-family: var(--body)">${escapeHtml(log.name || "—")}</td>
       <td>${escapeHtml(log.idNumber || "—")}</td>
       <td>${escapeHtml(log.date || "—")}</td>
       <td>${fmt(log.checkInTime)}</td>
       <td>${fmt(log.checkOutTime)}</td>
-      <td>${escapeHtml(log.checkInLocation || "—")}</td>
-      <td>${escapeHtml(log.checkOutLocation || "—")}</td>
+      <td>${escapeHtml(inLocation)}</td>
+      <td>${escapeHtml(outLocation)}</td>
     `;
     if (logsProfile.role === "admin") {
       const td = document.createElement("td");
@@ -479,14 +788,16 @@ function toDatetimeLocal(ts) {
 function buildEditRow(log) {
   const tr = document.createElement("tr");
   tr.className = "edit-row";
+  const inLocation = log.checkInLocation ?? log.checkInLocationName ?? "";
+  const outLocation = log.checkOutLocation ?? log.checkOutLocationName ?? "";
   tr.innerHTML = `
     <td style="font-family: var(--body)">${escapeHtml(log.name || "—")}</td>
     <td>${escapeHtml(log.idNumber || "—")}</td>
     <td>${escapeHtml(log.date || "—")}</td>
     <td><input type="datetime-local" id="edit-in" value="${toDatetimeLocal(log.checkInTime)}" /></td>
     <td><input type="datetime-local" id="edit-out" value="${toDatetimeLocal(log.checkOutTime)}" /></td>
-    <td><input type="text" class="field__input field__input--inline" id="edit-in-loc" value="${escapeHtml(log.checkInLocation || "")}" /></td>
-    <td><input type="text" class="field__input field__input--inline" id="edit-out-loc" value="${escapeHtml(log.checkOutLocation || "")}" /></td>
+    <td><input type="text" class="field__input field__input--inline" id="edit-in-loc" value="${escapeHtml(inLocation)}" /></td>
+    <td><input type="text" class="field__input field__input--inline" id="edit-out-loc" value="${escapeHtml(outLocation)}" /></td>
     <td></td>
   `;
   const actionsTd = tr.lastElementChild;
@@ -496,11 +807,15 @@ function buildEditRow(log) {
   saveBtn.addEventListener("click", async () => {
     const inVal = tr.querySelector("#edit-in").value;
     const outVal = tr.querySelector("#edit-out").value;
+    const inLocationValue = tr.querySelector("#edit-in-loc").value;
+    const outLocationValue = tr.querySelector("#edit-out-loc").value;
     await updateAttendanceRecord(log.id, {
       checkInTime: inVal ? new Date(inVal) : null,
       checkOutTime: outVal ? new Date(outVal) : null,
-      checkInLocation: tr.querySelector("#edit-in-loc").value,
-      checkOutLocation: tr.querySelector("#edit-out-loc").value
+      checkInLocation: inLocationValue,
+      checkOutLocation: outLocationValue,
+      checkInLocationName: inLocationValue,
+      checkOutLocationName: outLocationValue
     });
     editingLogId = null;
     await loadLogs();
@@ -559,16 +874,136 @@ document.getElementById("logs-logout").addEventListener("click", async () => {
   showView("login");
 });
 
-// ───────────────────────── Tabs (admin only) ─────────────────────────
+// ───────────────────────── Tabs & sidebar nav ─────────────────────────
 logsTabs.addEventListener("click", async (e) => {
   const btn = e.target.closest(".tab-btn");
   if (!btn) return;
-  logsTabs.querySelectorAll(".tab-btn").forEach((b) => b.setAttribute("aria-selected", b === btn));
-  const showAccounts = btn.dataset.tab === "accounts";
-  tabLogs.hidden = showAccounts;
-  tabAccounts.hidden = !showAccounts;
-  if (showAccounts) await loadAccounts();
+  const tab = btn.dataset.tab;
+  switchLogsTab(tab);
+  if (tab === "accounts") await loadAccounts();
+  if (tab === "profiles") await loadProfiles();
 });
+
+logsSidebarNav?.addEventListener("click", async (e) => {
+  const link = e.target.closest(".sidebar__link[data-tab]");
+  if (!link) return;
+  const tab = link.dataset.tab;
+  switchLogsTab(tab);
+  if (tab === "accounts") await loadAccounts();
+  if (tab === "profiles") await loadProfiles();
+  document.getElementById("logs-sidebar")?.classList.remove("open");
+  document.getElementById("logs-sidebar-overlay")?.classList.remove("show");
+});
+
+// ───────────────────────── Read-only profiles ─────────────────────────
+let visibleProfiles = [];
+const profilesGrid = document.getElementById("profiles-grid");
+const profilesEmpty = document.getElementById("profiles-empty");
+const profilesScope = document.getElementById("profiles-scope");
+const profileModal = document.getElementById("profile-modal");
+const profileModalPhoto = document.getElementById("profile-modal-photo");
+const profileModalInitials = document.getElementById("profile-modal-initials");
+const profileModalTitle = document.getElementById("profile-modal-title");
+const profileModalRole = document.getElementById("profile-modal-role");
+const profileModalEmail = document.getElementById("profile-modal-email");
+const profileModalStatus = document.getElementById("profile-modal-status");
+const profileModalAdviser = document.getElementById("profile-modal-adviser");
+
+function profileInitials(profile) {
+  return (profile.name || "User")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
+
+function profileRoleLabel(role) {
+  return role ? `${role[0].toUpperCase()}${role.slice(1)}` : "User";
+}
+
+async function loadProfiles() {
+  try {
+    visibleProfiles = logsProfile.role === "admin"
+      ? await getAllUsers()
+      : await getStudentsForAdviser(logsProfile.uid);
+    profilesScope.textContent = logsProfile.role === "admin"
+      ? "View profiles for all students, advisers, and administrators."
+      : "View profiles for students assigned to you.";
+    renderProfiles();
+  } catch (err) {
+    console.error("Failed loading profiles:", err);
+    profilesGrid.textContent = "Could not load profiles.";
+    profilesEmpty.hidden = true;
+  }
+}
+
+function renderProfiles() {
+  profilesGrid.innerHTML = "";
+  profilesEmpty.hidden = visibleProfiles.length > 0;
+  visibleProfiles
+    .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+    .forEach((profile) => {
+      const card = document.createElement("article");
+      card.className = "profile-card";
+
+      const avatar = document.createElement("div");
+      avatar.className = "profile-card__avatar";
+      if (profile.photoURL) {
+        const image = document.createElement("img");
+        image.src = profile.photoURL;
+        image.alt = "";
+        avatar.appendChild(image);
+      } else {
+        avatar.textContent = profileInitials(profile);
+      }
+
+      const info = document.createElement("div");
+      info.className = "profile-card__info";
+      const name = document.createElement("p");
+      name.className = "profile-card__name";
+      name.textContent = profile.name || "Unnamed user";
+      const meta = document.createElement("p");
+      meta.className = "profile-card__meta";
+      meta.textContent = `${profileRoleLabel(profile.role)} · ${profile.idNumber || "No email"}`;
+      info.append(name, meta);
+
+      const viewButton = document.createElement("button");
+      viewButton.className = "link-action profile-card__view";
+      viewButton.type = "button";
+      viewButton.textContent = "View";
+      viewButton.addEventListener("click", () => openProfileModal(profile));
+      card.append(avatar, info, viewButton);
+      profilesGrid.appendChild(card);
+    });
+}
+
+function openProfileModal(profile) {
+  const assignedAdviser = profile.adviserId
+    ? (profile.adviserId === logsProfile.uid
+      ? logsProfile.name
+      : (visibleProfiles.find((person) => person.uid === profile.adviserId)?.name || profile.adviserId))
+    : "Not assigned";
+  profileModalTitle.textContent = profile.name || "Unnamed user";
+  profileModalRole.textContent = profileRoleLabel(profile.role);
+  profileModalEmail.textContent = profile.idNumber || "Not provided";
+  profileModalStatus.textContent = profile.active === false ? "Inactive" : "Active";
+  profileModalAdviser.textContent = profile.role === "student" ? assignedAdviser : "Not applicable";
+  profileModalInitials.textContent = profileInitials(profile);
+  profileModalPhoto.hidden = !profile.photoURL;
+  profileModalInitials.hidden = Boolean(profile.photoURL);
+  if (profile.photoURL) profileModalPhoto.src = profile.photoURL;
+  profileModal.removeAttribute("hidden");
+}
+
+function closeProfileModal() {
+  profileModal.setAttribute("hidden", "");
+  profileModalPhoto.removeAttribute("src");
+}
+
+document.getElementById("profile-modal-close")?.addEventListener("click", closeProfileModal);
+profileModal?.querySelector("[data-close-profile]")?.addEventListener("click", closeProfileModal);
 
 // ───────────────────────── Accounts (admin only) ─────────────────────────
 let allUsers = [];
@@ -674,17 +1109,13 @@ const locationsModalClose = document.getElementById("locations-modal-close");
 async function refreshLocationsModal() {
   try {
     if (!locationsModule) {
-      locationsModule = await import('./locations.js');
+      locationsModule = await import('./locations.js?v=20260804-9');
     }
     const rows = await locationsModule.getLocations();
     locationsList.innerHTML = "";
     rows.forEach((r) => {
       const div = document.createElement("div");
-      div.style.display = "flex";
-      div.style.justifyContent = "space-between";
-      div.style.alignItems = "center";
-      div.style.padding = "6px 4px";
-      div.innerHTML = `<div>${escapeHtml(r.name)} <small style=\"color:var(--text-muted)\">(${r.id})</small></div>`;
+      div.innerHTML = `<div>${escapeHtml(r.name)} <small style="color:var(--text-muted)">(${r.id})</small></div>`;
       const del = document.createElement("button");
       del.className = "link-danger";
       del.textContent = "Delete";
@@ -715,11 +1146,17 @@ manageLocationsBtn?.addEventListener("click", async () => {
   locationsNewName.value = "";
 });
 
+document.getElementById("sidebar-locations-btn")?.addEventListener("click", () => {
+  manageLocationsBtn?.click();
+  document.getElementById("logs-sidebar")?.classList.remove("open");
+  document.getElementById("logs-sidebar-overlay")?.classList.remove("show");
+});
+
 locationsAddBtn?.addEventListener("click", async () => {
   const name = locationsNewName.value.trim();
   if (!name) return;
   try {
-    if (!locationsModule) locationsModule = await import('./locations.js');
+    if (!locationsModule) locationsModule = await import('./locations.js?v=20260804-9');
     await locationsModule.addLocation(name);
     showToast("Added", "success");
     locationsNewName.value = "";
@@ -840,12 +1277,14 @@ function renderAccounts() {
     // adviserTd already built above; skip creating again here
 
     const statusTd = document.createElement("td");
+    statusTd.className = "account-status-cell";
     const isPending = !isActive && u.selfRegistered;
     const pillClass = isActive ? "pill--active" : isPending ? "pill--pending" : "pill--inactive";
     const pillLabel = isActive ? "Active" : isPending ? "Pending approval" : "Disabled";
     statusTd.innerHTML = `<span class="pill ${pillClass}">${pillLabel}</span>`;
 
-    const actionsTd = document.createElement("td");
+    const actionsTd = document.createElement("div");
+    actionsTd.className = "account-actions";
     const saveBtn = document.createElement("button");
     saveBtn.className = "link-action";
     saveBtn.textContent = "Save";
@@ -887,7 +1326,30 @@ function renderAccounts() {
     actionsTd.appendChild(saveBtn);
     actionsTd.appendChild(toggleBtn);
 
-    tr.append(nameTd, uidTd, idTd, roleTd, adviserTd, statusTd, actionsTd);
+    const deleteBtn = document.createElement("button");
+    deleteBtn.className = "link-danger";
+    deleteBtn.textContent = "Delete";
+    if (u.uid === logsProfile.uid) {
+      deleteBtn.disabled = true;
+      deleteBtn.title = "You cannot delete your own account";
+    } else {
+      deleteBtn.addEventListener("click", async () => {
+        if (!confirm(`Delete ${u.name || u.idNumber}? They lose access immediately. For full removal also run: node delete-user.js --uid ${u.uid}`)) return;
+        try {
+          await deleteUserProfile(u.uid);
+          showToast("Account deleted", "success");
+        } catch (err) {
+          console.error("Failed deleting user:", err);
+          showToast("Delete failed: " + (err?.message || err), "error");
+        } finally {
+          await loadAccounts();
+        }
+      });
+    }
+    actionsTd.appendChild(deleteBtn);
+    statusTd.appendChild(actionsTd);
+
+    tr.append(nameTd, uidTd, idTd, roleTd, adviserTd, statusTd);
     accountsTbody.appendChild(tr);
   });
 }

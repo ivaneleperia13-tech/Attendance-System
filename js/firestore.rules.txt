@@ -30,7 +30,13 @@ service cloud.firestore {
         request.resource.data.role in ['student', 'adviser', 'admin']
       );
 
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['photoURL'])
+      );
+
+      allow delete: if isAdmin();
     }
 
     // ── attendance/{recordId} ──

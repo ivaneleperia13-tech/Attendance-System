@@ -1,4 +1,4 @@
-import { db } from "./firebase-config.js";
+import { db } from "./firebase-config.js?v=20260804-9";
 import {
   collection,
   getDocs,

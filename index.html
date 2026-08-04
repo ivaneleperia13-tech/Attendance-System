@@ -5,31 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Gatekeep — Attendance System</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/styles.css" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/styles.css?v=20260804-8" />
 </head>
 <body>
 
   <!-- ───────────────────────── LOGIN VIEW ───────────────────────── -->
   <section id="view-login" class="view view--center">
+    <div class="login-bg">
+      <div class="login-bg__orb login-bg__orb--1"></div>
+      <div class="login-bg__orb login-bg__orb--2"></div>
+    </div>
     <div class="badge-card">
-      <div class="badge-card__scanline"></div>
-      <div class="badge-card__chip"></div>
-      <h1 class="badge-card__title">Gatekeep</h1>
-      <p class="badge-card__subtitle">Attendance access terminal</p>
+      <div class="badge-card__brand">
+        <div class="badge-card__logo">
+          <i data-lucide="shield-check"></i>
+        </div>
+        <div>
+          <h1 class="badge-card__title">Gatekeep</h1>
+          <p class="badge-card__subtitle">Attendance access terminal</p>
+        </div>
+      </div>
 
       <!-- SIGN IN -->
       <div id="panel-login">
         <form id="login-form" class="form">
           <label class="field">
-            <span class="field__label">ID Number or Email</span>
-            <input type="text" id="login-id" class="field__input" placeholder="e.g. 2024-00457 or you@email.com" autocomplete="username" required />
+            <span class="field__label">Email</span>
+            <input type="text" id="login-id" class="field__input" placeholder="you@email.com" autocomplete="username" required />
           </label>
           <label class="field">
             <span class="field__label">Password</span>
             <input type="password" id="login-password" class="field__input" placeholder="••••••••" autocomplete="current-password" required />
           </label>
-          <button type="submit" class="btn btn--primary btn--block">Scan credential</button>
+          <button type="submit" class="btn btn--primary btn--block">Sign in</button>
         </form>
         <p id="login-error" class="status-line status-line--denied" hidden></p>
         <div class="auth-links">
@@ -68,13 +78,13 @@
           <button type="submit" class="btn btn--primary btn--block">Create account</button>
         </form>
         <p id="register-error" class="status-line status-line--denied" hidden></p>
-        <p class="logs__scope">An admin reviews and approves new accounts before you can sign in.</p>
+        <p class="hint-text">An admin reviews and approves new accounts before you can sign in.</p>
         <button type="button" class="link-action" id="back-to-login-1">Back to sign in</button>
       </div>
 
       <!-- REGISTER SUCCESS -->
       <div id="panel-register-success" hidden>
-        <p class="status-line" style="color:var(--signal-green)">
+        <p class="status-line status-line--success">
           Account created. Check your email to verify it, then wait for an admin to approve your access.
         </p>
         <button type="button" class="btn btn--secondary btn--block" id="back-to-login-2">Back to sign in</button>
@@ -90,130 +100,287 @@
           <button type="submit" class="btn btn--primary btn--block">Send reset link</button>
         </form>
         <p id="forgot-message" class="status-line" hidden></p>
-        <p class="logs__scope">This only works for accounts registered with a real email address.</p>
+        <p class="hint-text">This only works for accounts registered with a real email address.</p>
         <button type="button" class="link-action" id="back-to-login-3">Back to sign in</button>
       </div>
     </div>
   </section>
 
   <!-- ───────────────────────── STUDENT / GATE VIEW ───────────────────────── -->
-  <section id="view-gate" class="view" hidden>
-    <header class="topbar">
-      <div class="topbar__id">
-        <span class="topbar__name" id="gate-name">—</span>
-        <span class="topbar__meta" id="gate-idnum">—</span>
-      </div>
-      <button class="btn btn--ghost" id="gate-logout">Sign out</button>
-    </header>
-
-    <main class="gate">
-      <div class="gate__bar" id="gate-bar" data-state="closed">
-        <span class="gate__bar-label" id="gate-bar-label">Checking status…</span>
-      </div>
-
-      <p class="gate__hint" id="gate-hint">Confirm your location, then continue.</p>
-
-      <label class="field field--gate">
-        <span class="field__label">Location</span>
-        <div style="display:flex;gap:8px;align-items:center;justify-content:center;">
-          <select id="gate-location-select" class="field__input" style="min-width:160px;">
-              <option value="">Loading locations…</option>
-            </select>
-          <input type="text" id="gate-location-custom" class="field__input" placeholder="If Other, enter location" style="display:none;min-width:220px;" />
+  <section id="view-gate" class="view app-view" hidden>
+    <div class="sidebar-overlay" id="gate-sidebar-overlay"></div>
+    <div class="app-shell">
+      <aside class="sidebar" id="gate-sidebar">
+        <div class="sidebar__brand">
+          <div class="sidebar__logo"><i data-lucide="shield-check"></i></div>
+          <span class="sidebar__title">Gatekeep</span>
         </div>
-      </label>
+        <nav class="sidebar__nav">
+          <button class="sidebar__link sidebar__link--active" type="button">
+            <i data-lucide="log-in"></i>
+            <span>Check-in</span>
+          </button>
+        </nav>
+      </aside>
 
-      <button class="btn btn--primary btn--wide" id="gate-action">Check in</button>
+      <div class="app-main">
+        <header class="app-header">
+          <button class="app-header__menu" id="gate-menu-btn" type="button" aria-label="Open menu">
+            <i data-lucide="menu"></i>
+          </button>
+          <div class="app-header__search app-header__search--placeholder">
+            <i data-lucide="search"></i>
+            <span>Attendance check-in</span>
+          </div>
+          <div class="app-header__actions">
+            <div class="app-header__user">
+              <button class="avatar-btn" type="button" id="gate-avatar-btn" title="Change profile photo" aria-label="Change profile photo">
+                <img class="avatar-btn__img" id="gate-avatar-img" alt="" hidden />
+                <span class="avatar-btn__fallback" id="gate-avatar-fallback"><i data-lucide="user"></i></span>
+                <span class="avatar-btn__overlay"><i data-lucide="camera"></i></span>
+              </button>
+              <input type="file" id="gate-avatar-input" accept="image/jpeg,image/png,image/webp" hidden />
+              <div class="app-header__user-info">
+                <span class="app-header__name" id="gate-name">—</span>
+                <span class="app-header__role" id="gate-idnum">—</span>
+              </div>
+            </div>
+            <button class="btn btn--ghost btn--sm" id="gate-logout" type="button">Sign out</button>
+          </div>
+        </header>
 
-      <div class="gate__today" id="gate-today" hidden>
-        <h3 class="gate__today-title">Today</h3>
-        <dl class="gate__today-grid">
-          <dt>Check-in</dt><dd id="gate-in-time">—</dd>
-          <dt>Check-out</dt><dd id="gate-out-time">—</dd>
-        </dl>
+        <main class="page-content">
+          <h1 class="page-title">Check-in</h1>
+
+          <div class="hero-card" id="gate-hero">
+            <div class="hero-card__wave"></div>
+            <div class="hero-card__body">
+              <button class="avatar-btn avatar-btn--lg hero-card__avatar-btn" type="button" id="gate-hero-avatar-btn" title="Change profile photo" aria-label="Change profile photo">
+                <img class="avatar-btn__img" id="gate-hero-avatar-img" alt="" hidden />
+                <span class="avatar-btn__fallback" id="gate-hero-avatar-fallback"><i data-lucide="user"></i></span>
+                <span class="avatar-btn__overlay"><i data-lucide="camera"></i></span>
+              </button>
+              <div class="hero-card__info">
+                <h2 class="hero-card__name" id="gate-hero-name">—</h2>
+                <p class="hero-card__meta"><i data-lucide="map-pin"></i> <span id="gate-hero-id">—</span></p>
+                <p class="hero-card__status" id="gate-bar-label">Checking status…</p>
+              </div>
+              <div class="hero-card__badge" id="gate-bar" data-state="closed">
+                <span id="gate-bar-badge-text">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric-card metric-card--purple">
+              <div class="metric-card__icon"><i data-lucide="clock"></i></div>
+              <div class="metric-card__stat"><strong id="gate-in-time">—</strong><span>Check-in</span></div>
+              <p class="metric-card__label">Today's arrival</p>
+            </div>
+            <div class="metric-card metric-card--green">
+              <div class="metric-card__icon"><i data-lucide="log-out"></i></div>
+              <div class="metric-card__stat"><strong id="gate-out-time">—</strong><span>Check-out</span></div>
+              <p class="metric-card__label">Today's departure</p>
+            </div>
+            <div class="metric-card metric-card--amber">
+              <div class="metric-card__icon"><i data-lucide="activity"></i></div>
+              <div class="metric-card__stat"><strong id="gate-status-short">—</strong><span>Status</span></div>
+              <p class="metric-card__label">Current session</p>
+            </div>
+          </div>
+
+          <div class="panel-card gate-panel">
+            <p class="gate__hint" id="gate-hint">Confirm your location, then continue.</p>
+
+            <label class="field field--gate">
+              <span class="field__label">Location</span>
+              <div class="gate__location-row">
+                <select id="gate-location-select" class="field__input">
+                  <option value="">Loading locations…</option>
+                </select>
+                <input type="text" id="gate-location-custom" class="field__input" placeholder="If Other, enter location" hidden />
+              </div>
+            </label>
+
+            <button class="btn btn--primary btn--wide" id="gate-action" type="button">Check in</button>
+
+            <div class="gate__today" id="gate-today" hidden></div>
+          </div>
+        </main>
       </div>
-    </main>
+    </div>
   </section>
 
   <!-- ───────────────────────── ADVISER / ADMIN LOG VIEW ───────────────────────── -->
-  <section id="view-logs" class="view" hidden>
-    <header class="topbar">
-      <div class="topbar__id">
-        <span class="topbar__name" id="logs-name">—</span>
-        <span class="topbar__meta" id="logs-role">—</span>
+  <section id="view-logs" class="view app-view" hidden>
+    <div class="sidebar-overlay" id="logs-sidebar-overlay"></div>
+    <div class="app-shell">
+      <aside class="sidebar" id="logs-sidebar">
+        <div class="sidebar__brand">
+          <div class="sidebar__logo"><i data-lucide="shield-check"></i></div>
+          <span class="sidebar__title">Gatekeep</span>
+        </div>
+        <nav class="sidebar__nav" id="logs-sidebar-nav">
+          <button class="sidebar__link sidebar__link--active" type="button" data-tab="dashboard">
+            <i data-lucide="layout-dashboard"></i>
+            <span>Dashboard</span>
+          </button>
+          <button class="sidebar__link" type="button" data-tab="logs">
+            <i data-lucide="clipboard-list"></i>
+            <span>Logs</span>
+          </button>
+          <button class="sidebar__link" type="button" data-tab="profiles">
+            <i data-lucide="contact-round"></i>
+            <span>Profiles</span>
+          </button>
+          <button class="sidebar__link sidebar__link--admin" type="button" data-tab="accounts" hidden>
+            <i data-lucide="users"></i>
+            <span>Accounts</span>
+          </button>
+          <button class="sidebar__link sidebar__link--admin" type="button" id="sidebar-locations-btn" hidden>
+            <i data-lucide="map-pin"></i>
+            <span>Locations</span>
+          </button>
+        </nav>
+      </aside>
+
+      <div class="app-main">
+        <header class="app-header">
+          <button class="app-header__menu" id="logs-menu-btn" type="button" aria-label="Open menu">
+            <i data-lucide="menu"></i>
+          </button>
+          <div class="app-header__search">
+            <i data-lucide="search"></i>
+            <input type="text" id="logs-search" class="app-header__search-input" placeholder="Search name or ID…" />
+          </div>
+          <div class="app-header__actions">
+            <div class="app-header__user">
+              <button class="avatar-btn" type="button" id="logs-avatar-btn" title="Change profile photo" aria-label="Change profile photo">
+                <img class="avatar-btn__img" id="logs-avatar-img" alt="" hidden />
+                <span class="avatar-btn__fallback" id="logs-avatar-fallback"><i data-lucide="user"></i></span>
+                <span class="avatar-btn__overlay"><i data-lucide="camera"></i></span>
+              </button>
+              <input type="file" id="logs-avatar-input" accept="image/jpeg,image/png,image/webp" hidden />
+              <div class="app-header__user-info">
+                <span class="app-header__name" id="logs-name">—</span>
+                <span class="app-header__role" id="logs-role">—</span>
+              </div>
+            </div>
+            <button class="btn btn--ghost btn--sm" id="logs-logout" type="button">Sign out</button>
+          </div>
+        </header>
+
+        <main class="page-content logs">
+          <h1 class="page-title" id="logs-page-title">Dashboard</h1>
+
+          <!-- Dashboard tab -->
+          <div id="tab-dashboard">
+            <section class="adviser-attendance panel-card" id="adviser-attendance" hidden>
+              <div>
+                <p class="adviser-attendance__eyebrow">My attendance</p>
+                <h2 id="adviser-attendance-status">Checking today's status...</h2>
+                <p id="adviser-attendance-detail">Choose your location before checking in.</p>
+              </div>
+              <div class="adviser-attendance__controls">
+                <select id="adviser-location-select" class="field__input" aria-label="Check-in location">
+                  <option value="">Loading locations...</option>
+                </select>
+                <input id="adviser-location-custom" class="field__input" placeholder="Enter location" hidden />
+                <button id="adviser-attendance-action" class="btn btn--primary" type="button">Check in</button>
+              </div>
+            </section>
+            <div class="dashboard-grid">
+              <div class="dashboard-grid__cards">
+                <div class="summary" id="logs-summary"></div>
+              </div>
+              <div class="chart-card">
+                <div class="chart-card__header">
+                  <h2>Attendance</h2>
+                </div>
+                <div class="chart-card__body" id="attendance-chart">
+                  <p class="chart-card__empty">Loading…</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Hidden tabs for sidebar sync -->
+          <div class="tabs tabs--hidden" id="logs-tabs" hidden>
+            <button class="tab-btn" data-tab="dashboard" aria-selected="true">Dashboard</button>
+            <button class="tab-btn" data-tab="logs" aria-selected="false">Logs</button>
+            <button class="tab-btn" data-tab="profiles" aria-selected="false">Profiles</button>
+            <button class="tab-btn" data-tab="accounts" aria-selected="false">Accounts</button>
+          </div>
+
+          <div id="tab-logs" hidden>
+            <div class="logs__controls">
+              <input type="date" id="logs-start" class="field__input field__input--date" />
+              <span class="logs__to">to</span>
+              <input type="date" id="logs-end" class="field__input field__input--date" />
+              <button class="btn btn--secondary" id="logs-filter" type="button">Apply</button>
+              <button class="btn btn--secondary" id="logs-export" type="button">Export CSV</button>
+              <button class="btn btn--secondary" id="manage-locations-btn" type="button" hidden>Manage locations</button>
+            </div>
+
+            <p class="logs__scope" id="logs-scope"></p>
+
+            <div class="table-wrap">
+              <table class="table" id="logs-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Date</th>
+                    <th>Check-in</th>
+                    <th>Check-out</th>
+                    <th>In</th>
+                    <th>Out</th>
+                    <th id="logs-admin-col" hidden>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-tbody"></tbody>
+              </table>
+              <p class="table__empty" id="logs-empty" hidden>No records match this filter.</p>
+            </div>
+
+            <div class="bulk-danger" id="bulk-delete-wrap" hidden>
+              <p>Remove every record between the two dates above (uses the same range as Apply).</p>
+              <button class="link-danger" id="bulk-delete-btn" type="button">Delete records in range</button>
+            </div>
+          </div>
+
+          <div id="tab-profiles" hidden>
+            <div class="profiles-toolbar">
+              <p class="logs__scope" id="profiles-scope"></p>
+            </div>
+            <div class="profiles-grid" id="profiles-grid"></div>
+            <p class="table__empty" id="profiles-empty" hidden>No profiles are available.</p>
+          </div>
+
+          <div id="tab-accounts" hidden>
+            <div class="accounts__controls">
+              <input type="text" id="accounts-search" class="field__input" placeholder="Search name or ID…" />
+            </div>
+            <p class="logs__scope">New logins are created with the <code>create-user.js</code> script. Edit role, adviser assignment, or disable an account below.</p>
+            <div class="table-wrap">
+              <table class="table" id="accounts-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>UID</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Assigned Adviser (UID)</th>
+                    <th>Status & actions</th>
+                  </tr>
+                </thead>
+                <tbody id="accounts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </main>
       </div>
-      <button class="btn btn--ghost" id="logs-logout">Sign out</button>
-    </header>
-
-    <main class="logs">
-      <div class="summary" id="logs-summary"></div>
-
-      <div class="tabs" id="logs-tabs" hidden>
-        <button class="tab-btn" data-tab="logs" aria-selected="true">Logs</button>
-        <button class="tab-btn" data-tab="accounts" aria-selected="false">Accounts</button>
-      </div>
-
-      <div id="tab-logs">
-        <div class="logs__controls">
-          <input type="text" id="logs-search" class="field__input" placeholder="Search name or ID…" />
-          <input type="date" id="logs-start" class="field__input field__input--date" />
-          <span class="logs__to">to</span>
-          <input type="date" id="logs-end" class="field__input field__input--date" />
-          <button class="btn btn--secondary" id="logs-filter">Apply</button>
-          <button class="btn btn--secondary" id="logs-export">Export CSV</button>
-          <button class="btn btn--secondary" id="manage-locations-btn" style="margin-left:8px;display:none">Manage locations</button>
-        </div>
-
-        <p class="logs__scope" id="logs-scope"></p>
-
-        <div class="table-wrap">
-          <table class="table" id="logs-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>ID</th>
-                <th>Date</th>
-                <th>Check-in</th>
-                <th>Check-out</th>
-                <th>In</th>
-                <th>Out</th>
-                <th id="logs-admin-col" hidden>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="logs-tbody"></tbody>
-          </table>
-          <p class="table__empty" id="logs-empty" hidden>No records match this filter.</p>
-        </div>
-
-        <div class="bulk-danger" id="bulk-delete-wrap" hidden>
-          <p>Remove every record between the two dates above (uses the same range as Apply).</p>
-          <button class="link-danger" id="bulk-delete-btn">Delete records in range</button>
-        </div>
-      </div>
-
-      <div id="tab-accounts" hidden>
-        <div class="accounts__controls">
-          <input type="text" id="accounts-search" class="field__input" placeholder="Search name or ID…" />
-        </div>
-        <p class="logs__scope">New logins are created with the <code>create-user.js</code> script. Edit role, adviser assignment, or disable an account below.</p>
-        <div class="table-wrap">
-          <table class="table" id="accounts-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>UID</th>
-                <th>ID</th>
-                <th>Role</th>
-                <th>Assigned Adviser (UID)</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="accounts-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </main>
+    </div>
   </section>
 
   <!-- Adviser selection modal -->
@@ -223,9 +390,9 @@
       <h3 id="adviser-modal-title">Select adviser</h3>
       <p class="modal__desc">Choose an adviser to assign to this student.</p>
       <select id="adviser-modal-select" class="field__input"></select>
-      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">
-        <button id="adviser-modal-cancel" class="btn btn--secondary">Cancel</button>
-        <button id="adviser-modal-confirm" class="btn btn--primary">Confirm</button>
+      <div class="modal__actions">
+        <button id="adviser-modal-cancel" class="btn btn--secondary" type="button">Cancel</button>
+        <button id="adviser-modal-confirm" class="btn btn--primary" type="button">Confirm</button>
       </div>
     </div>
   </div>
@@ -236,17 +403,42 @@
     <div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="locations-modal-title">
       <h3 id="locations-modal-title">Manage locations</h3>
       <p class="modal__desc">Add, rename, or remove check-in locations. Changes take effect immediately.</p>
-      <div id="locations-list" style="max-height:300px;overflow:auto;margin-bottom:8px"></div>
-      <div style="display:flex;gap:8px;margin-top:8px;">
+      <div id="locations-list" class="locations-list"></div>
+      <div class="locations-add">
         <input id="locations-new-name" class="field__input" placeholder="New location name" />
-        <button id="locations-add-btn" class="btn btn--primary">Add</button>
+        <button id="locations-add-btn" class="btn btn--primary" type="button">Add</button>
       </div>
-      <div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end;">
-        <button id="locations-modal-close" class="btn btn--secondary">Close</button>
+      <div class="modal__actions">
+        <button id="locations-modal-close" class="btn btn--secondary" type="button">Close</button>
       </div>
     </div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <div id="profile-modal" class="modal" hidden>
+    <div class="modal__overlay" data-close-profile></div>
+    <div class="modal__dialog profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+      <div class="profile-dialog__header">
+        <div class="profile-dialog__avatar">
+          <img id="profile-modal-photo" alt="" hidden />
+          <span id="profile-modal-initials">U</span>
+        </div>
+        <div>
+          <h3 id="profile-modal-title">Profile</h3>
+          <p class="modal__desc" id="profile-modal-role"></p>
+        </div>
+      </div>
+      <dl class="profile-dialog__details">
+        <div><dt>Email</dt><dd id="profile-modal-email">—</dd></div>
+        <div><dt>Status</dt><dd id="profile-modal-status">—</dd></div>
+        <div><dt>Assigned adviser</dt><dd id="profile-modal-adviser">—</dd></div>
+      </dl>
+      <div class="modal__actions">
+        <button id="profile-modal-close" class="btn btn--secondary" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script type="module" src="js/app.js?v=20260804-13"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────
 // AUTH — maps to flowchart steps: USER LOGIN → Is Login Valid? → IDENTIFY USER ROLE
 // ─────────────────────────────────────────────────────────────
-import { auth, db } from "./firebase-config.js";
+import { auth, db } from "./firebase-config.js?v=20260804-9";
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,

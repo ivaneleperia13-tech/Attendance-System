@@ -1,14 +1,15 @@
 // ─────────────────────────────────────────────────────────────
 // USERS — admin account management, and adviser's own student roster
 // ─────────────────────────────────────────────────────────────
-import { db } from "./firebase-config.js";
+import { db } from "./firebase-config.js?v=20260804-9";
 import {
   collection,
   doc,
   query,
   where,
   getDocs,
-  updateDoc
+  updateDoc,
+  deleteDoc
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
 export async function getAllUsers() {
@@ -36,4 +37,8 @@ export async function updateUserProfile(uid, { name, role, adviserId }) {
 
 export async function setUserActive(uid, active) {
   await updateDoc(doc(db, "users", uid), { active });
+}
+
+export async function deleteUserProfile(uid) {
+  await deleteDoc(doc(db, "users", uid));
 }

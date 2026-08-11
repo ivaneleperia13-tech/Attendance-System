@@ -46,7 +46,6 @@ async function main() {
   console.log("Starting migration (apply = " + apply + ") ...");
   console.log("");
 
-  // 1) Fix users collection: ensure uid field equals document id
   console.log("Scanning users collection...");
   const usersSnap = await db.collection("users").get();
   const userUpdates = [];
@@ -78,7 +77,6 @@ async function main() {
   }
   console.log("");
 
-  // 2) Fix attendance docs: ensure userId matches the UID prefix from the doc id
   console.log("Scanning attendance collection...");
   const attendanceSnap = await db.collection("attendance").get();
   const attendUpdates = [];

@@ -4,14 +4,7 @@
     "ignore": [
       "firebase.json",
       "**/.*",
-      "keys/**",
       "**/node_modules/**"
     ]
-  },
-  "firestore": {
-    "rules": "js/firestore.rules.txt"
-  },
-  "storage": {
-    "rules": "storage.rules"
   }
 }
